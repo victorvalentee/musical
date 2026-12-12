@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pocket Ear Trainer</title>
+  <script src="https://cdn.jsdelivr.net/npm/soundfont-player@0.12.0/dist/soundfont-player.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.js"></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #181b22;
+      --border: #2a2f3a;
+      --text: #eef1f6;
+      --muted: #8b95a5;
+      --accent: #4f8cff;
+      --accent-hover: #3b78eb;
+      --danger: #e05252;
+      --success: #34c77b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    header h1 {
+      margin: 0 0 4px;
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    header p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .status-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 14px;
+      text-align: center;
+      min-height: 104px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .phase {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .answer {
+      font-size: 1.5rem;
+      font-weight: 700;
+      min-height: 1.8rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    select, input[type="number"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.88rem;
+    }
+
+    select {
+      min-width: 185px;
+      max-width: 240px;
+    }
+
+    .inline-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inline-group input[type="number"] {
+      width: 68px;
+      text-align: center;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .file-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px dashed var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .file-label:hover {
+      border-color: var(--accent);
+    }
+
+    .file-label input {
+      display: none;
+    }
+
+    .midi-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+    }
+
+    .blanks {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .bar-sep {
+      width: 2px;
+      height: 28px;
+      background: var(--border);
+      margin: 0 3px;
+      border-radius: 2px;
+    }
+
+    .blank {
+      height: 40px;
+      min-width: 30px;
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+    }
+
+    .blank.cursor {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(79, 140, 255, 0.25);
+    }
+
+    .blank.playing {
+      background: rgba(79, 140, 255, 0.25);
+      transform: translateY(-2px);
+    }
+
+    .blank.correct {
+      border-color: var(--success);
+      color: var(--success);
+      background: rgba(52, 199, 123, 0.12);
+    }
+
+    .blank.wrong {
+      border-color: var(--danger);
+      background: rgba(224, 82, 82, 0.2);
+      animation: shake 0.25s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    .key-btn {
+      padding: 12px 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .key-btn.accidental {
+      color: var(--muted);
+    }
+
+    .key-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: rgba(79, 140, 255, 0.12);
+    }
+
+    .key-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button#toggleBtn, .btn-primary, .btn-secondary {
+      padding: 14px;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 12px;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s ease;
+    }
+
+    button#toggleBtn {
+      width: 100%;
+    }
+
+    button#toggleBtn, .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button#toggleBtn:hover:not(:disabled), .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button#toggleBtn.running, .btn-primary.running {
+      background: var(--danger);
+    }
+
+    button#toggleBtn:disabled, .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header>
+      <h1>Pocket Ear Trainer</h1>
+      <p>Scale degrees · Sampled bass &amp; MIDI phrasing</p>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" id="tabPocket" role="tab" aria-selected="true">Pocket</button>
+      <button class="tab-btn" id="tabMelody" role="tab" aria-selected="false">Melody</button>
+    </nav>
+
+    <div id="pocketView" style="display:flex;flex-direction:column;gap:18px;">
+      <section class="status-box" aria-live="polite">
+        <div class="phase" id="phaseText">Ready</div>
+        <div class="answer" id="answerText">—</div>
+      </section>
+
+      <section class="controls">
+        <label>
+          <span>Bass Sound</span>
+          <select id="instrumentSelect">
+            <option value="electric_bass_finger">Electric Bass (Finger)</option>
+            <option value="acoustic_bass">Acoustic Bass</option>
+            <option value="electric_bass_pick">Electric Bass (Pick)</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Tonic</span>
+          <select id="tonicSelect">
+            <option value="random">Random (every 5)</option>
+            <option value="48">Fixed C3</option>
+            <option value="43">Fixed G2</option>
+            <option value="40">Fixed E2</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Drone</span>
+          <select id="droneSelect">
+            <option value="on" selected>On</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Gap Between Rounds</span>
+          <select id="gapSelect">
+            <option value="1000">1.0s</option>
+            <option value="1500" selected>1.5s</option>
+            <option value="2500">2.5s</option>
+          </select>
+        </label>
+      </section>
+
+      <button id="toggleBtn">Start</button>
+    </div>
+
+    <div id="melodyView" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <section class="controls">
+        <label>
+          <span>Source</span>
+          <select id="melodySelect">
+            <option value="random" selected>Random Built-in</option>
+          </select>
+        </label>
+
+        <div class="file-row">
+          <span style="font-size:0.88rem;color:var(--muted);">Custom MIDI</span>
+          <label class="file-label">
+            <span id="midiFileName">Drop or Choose .mid</span>
+            <input type="file" id="midiFileInput" accept=".mid,.midi" />
+          </label>
+        </div>
+
+        <div class="midi-panel hidden" id="midiPanel">
+          <label>
+            <span>Melody Track</span>
+            <select id="midiMelodyTrack"></select>
+          </label>
+          <label>
+            <span>Chords Track</span>
+            <select id="midiChordTrack"></select>
+          </label>
+          <label>
+            <span>Key Tonic</span>
+            <select id="midiKeySelect"></select>
+          </label>
+          <label>
+            <span>Bars</span>
+            <div class="inline-group">
+              <input type="number" id="midiBarStart" min="1" value="1" />
+              <span>to</span>
+              <input type="number" id="midiBarEnd" min="1" value="4" />
+            </div>
+          </label>
+        </div>
+
+        <div class="btn-row" style="gap:8px;">
+          <label style="flex:1;">
+            <span>Speed</span>
+            <select id="melodySpeedSelect" style="min-width:95px;">
+              <option value="0.6">0.6×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1.0×</option>
+            </select>
+          </label>
+          <label style="flex:1;">
+            <span>Backing</span>
+            <select id="melodyBackingSelect" style="min-width:120px;">
+              <option value="both" selected>Drone + Chords</option>
+              <option value="drone">Drone Only</option>
+              <option value="chords">Chords Only</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="status-box" aria-live="polite">
+        <div class="phase" id="melodyStatus">Press Play to hear the melody</div>
+        <div class="blanks" id="melodyBlanks"></div>
+      </section>
+
+      <section class="keypad" id="melodyKeypad" aria-label="Scale degree buttons">
+        <button class="key-btn" data-deg="1">1</button>
+        <button class="key-btn accidental" data-deg="b2">b2</button>
+        <button class="key-btn" data-deg="2">2</button>
+        <button class="key-btn accidental" data-deg="b3">b3</button>
+        <button class="key-btn" data-deg="3">3</button>
+        <button class="key-btn" data-deg="4">4</button>
+        <button class="key-btn accidental" data-deg="#4">#4</button>
+        <button class="key-btn" data-deg="5">5</button>
+        <button class="key-btn accidental" data-deg="b6">b6</button>
+        <button class="key-btn" data-deg="6">6</button>
+        <button class="key-btn accidental" data-deg="b7">b7</button>
+        <button class="key-btn" data-deg="7">7</button>
+      </section>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="melodyPlayBtn">Play</button>
+        <button class="btn-secondary" id="melodyNextBtn">Next Melody</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
